@@ -1,0 +1,14 @@
+Costo por unidad: el error más caro al cargar una compra 📦
+
+La factura dice "3 bultos de 6 unidades a $11.800 el bulto".
+❌ Si cargás 3 unidades a $11.800, el sistema cree que cada botella cuesta $11.800: te sugiere un precio absurdo… o creés que ganás cuando no.
+✅ Lo correcto: 18 unidades a $1.966,67 de costo por unidad.
+
+Es la regla del bulto: cada producto tiene el dato "unidades por artículo" y el sistema te ayuda a convertir.
+
+Guardalo 📌 y revisá tus últimas compras.
+¿Te pasó alguna vez? Contame 👇
+
+Está en El Sistema: Libro 2 + Libro 1 de regalo · USD 19,90 · link en la bio.
+
+#emprendedores #comercio #pymes #sistemadegestion #jeanodigital #compras #costos
