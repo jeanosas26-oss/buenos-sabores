@@ -53,7 +53,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .search{position:sticky;top:64px;z-index:15;background:var(--bg);padding:12px 0 8px}
 .sbox{display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
 .sbox svg{width:20px;height:20px;color:var(--mut);flex:none}.sbox input{border:0;outline:0;background:transparent;flex:1;font-size:16px;min-width:0}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .meta{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px;padding:6px 0 12px}
@@ -122,9 +122,10 @@ footer b{color:var(--ink)}
     <div class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="¿Qué estás buscando? Ej: yerba, fernet, pañales" autocomplete="off" aria-label="Buscar productos"></div>
     <div class="chips" id="chips" role="group" aria-label="Rubros"></div>
+    <div class="chips" id="subs" role="group" aria-label="Subrubros" hidden></div>
   </div>
   <div class="meta"><span id="count">Cargando productos…</span>
-    <select id="sort" aria-label="Ordenar"><option value="az">A → Z</option><option value="lo">Menor precio</option><option value="hi">Mayor precio</option><option value="ph">Con foto primero</option></select></div>
+    <select id="sort" aria-label="Ordenar"><option value="ph">Destacados</option><option value="az">A → Z</option><option value="lo">Menor precio</option><option value="hi">Mayor precio</option></select></div>
   <div class="grid" id="grid"></div>
   <button class="more" id="more" hidden>Ver más productos</button>
 </main>
@@ -184,7 +185,7 @@ $('#bTheme').onclick = () => { const t = document.documentElement.dataset.theme 
 })();
 
 // ---------- datos ----------
-let P = [], byId = new Map(), view = [], shown = 0, cat = '', q = '', sort = 'az';
+let P = [], byId = new Map(), view = [], shown = 0, cat = '', sub = '', q = '', sort = 'ph';
 const PAGE = 48;
 const offers = new Map(); // cod -> precio anterior (ofertas de la web)
 async function load() {
@@ -195,15 +196,21 @@ async function load() {
   try { store.set('bs_cat_cache', data); } catch (e) { /* lleno */ }
   // Ofertas de la web (precio anterior tachado)
   try { const r = await fetch('productos.json', { cache: 'no-store' }); if (r.ok) { const o = await r.json(); (o || []).forEach(x => { if (x && x.ofe === 'si' && x.cod && Number(x.prea) > Number(x.pre)) offers.set(String(x.cod), Number(x.prea)); }); } } catch (e) { /* sin ofertas */ }
-  P = data.productos.filter(p => p.pre > 0 && !NO_VENDEMOS.test(p.nom)).map(p => ({ ...p, n: nice(p.nom), c: nice(p.cat || 'Otros'), s: norm(`${p.nom} ${p.cat} ${p.sub} ${p.des || ''} ${p.cod}`), old: offers.get(String(p.cod)) || 0 }));
+  // Rubros: se unen los escritos distinto (Almacen / Almacén) y los muy chicos van a "Otros"; los internos no se muestran
+  const INTERNOS = /^(gastos personales|insumos)$/;
+  const raw = data.productos.filter(p => p.pre > 0 && !NO_VENDEMOS.test(p.nom) && !INTERNOS.test(norm(p.cat)));
+  const cnt = new Map(), disp = new Map();
+  raw.forEach(p => { const k = norm(p.cat || 'otros'); cnt.set(k, (cnt.get(k) || 0) + 1); const d = disp.get(k) || {}; const f = nice(p.cat || 'Otros'); d[f] = (d[f] || 0) + 1 + (/[áéíóú]/i.test(f) ? 0.5 : 0); disp.set(k, d); });
+  const catOf = c => { const k = norm(c || 'otros'); if ((cnt.get(k) || 0) < 8) return 'Otros'; const d = disp.get(k); return Object.keys(d).sort((a, b) => d[b] - d[a])[0]; };
+  P = raw.map(p => ({ ...p, n: nice(p.nom), c: catOf(p.cat), sc: p.sub ? nice(p.sub) : '', s: norm(`${p.nom} ${p.cat} ${p.sub} ${p.des || ''} ${p.cod}`), old: offers.get(String(p.cod)) || 0 }));
   byId = new Map(P.map(p => [p.id, p]));
-  const cats = [...new Set(P.map(p => p.c))].sort((a, b) => a.localeCompare(b, 'es'));
+  const cats = [...new Set(P.map(p => p.c))].sort((a, b) => (a === 'Otros') - (b === 'Otros') || a.localeCompare(b, 'es'));
   $('#chips').innerHTML = `<button class="chip" data-c="" aria-pressed="true">Todo</button>${P.some(p => p.old) ? '<button class="chip" data-c="__of" aria-pressed="false">Ofertas</button>' : ''}${cats.map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}`;
   refresh(); renderCart(); openFromHash();
 }
 function refresh() {
   const terms = norm(q).split(/\s+/).filter(Boolean);
-  view = P.filter(p => (!cat || (cat === '__of' ? p.old : p.c === cat)) && terms.every(t => p.s.includes(t)));
+  view = P.filter(p => (!cat || (cat === '__of' ? p.old : p.c === cat)) && (!sub || p.sc === sub) && terms.every(t => p.s.includes(t)));
   const by = { az: (a, b) => a.n.localeCompare(b.n, 'es'), lo: (a, b) => a.pre - b.pre, hi: (a, b) => b.pre - a.pre, ph: (a, b) => (!!b.foto - !!a.foto) || a.n.localeCompare(b.n, 'es') }[sort];
   view.sort(by);
   if (terms.length) view.sort((a, b) => (norm(b.nom).startsWith(terms[0]) - norm(a.nom).startsWith(terms[0])));
@@ -369,7 +376,15 @@ function hide() { document.querySelectorAll('.sheet.on').forEach(s => s.classLis
 // ---------- eventos ----------
 let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { q = e.target.value; refresh(); }, 160); });
 $('#sort').onchange = e => { sort = e.target.value; refresh(); };
-$('#chips').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; document.querySelectorAll('#chips .chip').forEach(c => c.setAttribute('aria-pressed', c === b)); refresh(); };
+$('#chips').onclick = e => {
+  const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; sub = '';
+  document.querySelectorAll('#chips .chip').forEach(c => c.setAttribute('aria-pressed', c === b));
+  const subs = cat && cat !== '__of' ? [...new Set(P.filter(p => p.c === cat && p.sc).map(p => p.sc))].sort((a, c) => a.localeCompare(c, 'es')) : [];
+  const box = $('#subs'); box.hidden = subs.length < 2;
+  box.innerHTML = subs.length < 2 ? '' : `<button class="chip" data-s="" aria-pressed="true">Todo ${esc(cat)}</button>${subs.map(x => `<button class="chip" data-s="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join('')}`;
+  refresh();
+};
+$('#subs').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; sub = b.dataset.s; document.querySelectorAll('#subs .chip').forEach(c => c.setAttribute('aria-pressed', c === b)); refresh(); };
 $('#more').onclick = more;
 $('#bCart').onclick = () => { renderCart(); show('#cart'); };
 $('#bMine').onclick = openMine;
