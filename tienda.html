@@ -60,7 +60,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .meta select{border:1px solid var(--line);background:var(--card);border-radius:10px;height:34px;padding:0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;padding-bottom:28px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--sh)}
-.ph{aspect-ratio:1/1;background:#F3EEE6;display:grid;place-items:center;cursor:pointer;position:relative}
+.ph{aspect-ratio:1/1;background:#FFFFFF;display:grid;place-items:center;cursor:pointer;position:relative}
 [data-theme=dark] .ph{background:#262220}
 .ph img{width:100%;height:100%;object-fit:cover}.ph .ini{font-size:34px;font-weight:700;color:#CDBFAE}
 .tag{position:absolute;left:8px;top:8px;background:var(--red);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px}
@@ -169,7 +169,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } } };
 const toast = (m, ms = 2600) => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, ms); };
-const nice = s => String(s || '').toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(X|Gr|Kg|Ml|Lt|Cc|L|G)\b/g, m => m.toLowerCase());
+const nice = s => String(s || '').replace(/^\s*FIAMBRER[IÍ]A\s*X\s*KG\s*-\s*/i, '').toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(X|Gr|Kg|Ml|Lt|Cc|L|G)\b/g, m => m.toLowerCase());
 
 // ---------- tema ----------
 const theme = store.get('bs_theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -235,7 +235,7 @@ function card(p) {
       ${p.may ? `<div class="may">Por mayor ${money(p.may)}</div>` : ''}${stockTxt(p)}
       ${qtyCtl(p)}</div></article>`;
 }
-const step = p => (p.unidad === 'kg' ? 0.25 : 1);
+const step = p => (p.unidad === 'kg' ? 0.1 : 1);
 const fmtQ = (p, v) => (p.unidad === 'kg' ? (v < 1 ? `${Math.round(v * 1000)} g` : `${String(Math.round(v * 100) / 100).replace('.', ',')} kg`) : String(v));
 function qtyCtl(p) {
   const n = cart[p.id] || 0;
@@ -279,10 +279,10 @@ function renderCart() {
 async function send() {
   const nombre = $('#fNom').value.trim(), wa = $('#fWa').value.replace(/\D/g, ''), ent = document.querySelector('[name=ent]:checked').value;
   const dir = $('#fDir').value.trim(), loc = $('#fLoc').value, obs = $('#fObs').value.trim();
-  const err = m => { $('#fErr').textContent = m; return false; };
-  if (nombre.length < 2) return err('Escribí tu nombre.');
-  if (wa.length < 8) return err('Escribí tu WhatsApp con la característica (ej: 261 555 1234).');
-  if (ent === 'envio' && dir.length < 4) return err('Escribí la dirección de envío.');
+  const err = (m, f) => { $('#fErr').textContent = m; const el = f ? $(f) : $('#fErr'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (f) el.focus({ preventScroll: true }); return false; };
+  if (nombre.length < 2) return err('Escribí tu nombre.', '#fNom');
+  if (wa.length < 8) return err('Escribí tu WhatsApp con la característica (ej: 261 555 1234).', '#fWa');
+  if (ent === 'envio' && dir.length < 4) return err('Escribí la dirección de envío.', '#fDir');
   store.set('bs_me', { nombre, wa, ent, dir, loc });
   const lines = cartLines();
   const b = $('#send'); b.disabled = true; b.textContent = 'Enviando…';
