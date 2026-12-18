@@ -223,7 +223,8 @@ function more() {
   g.insertAdjacentHTML('beforeend', view.slice(shown, shown + PAGE).map(card).join(''));
   shown += PAGE; $('#more').hidden = shown >= view.length;
 }
-const fotoUrl = p => p.foto ? API + p.foto : '';
+const FOTO_V = '20261218'; // cambiar cuando se renuevan las fotos en masa (la nube las guarda 24 h)
+const fotoUrl = p => p.foto ? API + p.foto + (p.foto.includes('?') ? '&' : '?') + 'v=' + FOTO_V : '';
 const stockTxt = p => p.sto > 5 ? '<span class="st ok">Hay stock</span>' : p.sto > 0 ? '<span class="st lo">Últimas unidades</span>' : '<span class="st na">Sujeto a disponibilidad</span>';
 const pct = p => p.old ? Math.round((1 - p.pre / p.old) * 100) : 0;
 function card(p) {
