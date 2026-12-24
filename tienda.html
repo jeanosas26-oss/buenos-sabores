@@ -70,6 +70,9 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .may{font-size:12px;color:var(--mut)}
 .st{font-size:12px;font-weight:600}.st.ok{color:var(--grn)}.st.lo{color:var(--gold)}.st.na{color:var(--mut);font-weight:500}
 .add{margin-top:auto;height:40px;border-radius:10px;border:0;background:var(--grn);color:#fff;font-weight:700;cursor:pointer}
+.pk{display:flex;flex-direction:column;gap:1px;width:100%;margin:8px 0;padding:8px 10px;text-align:left;border:1.5px dashed var(--grn);border-radius:10px;background:transparent;color:var(--grn);font:inherit;font-size:13px;cursor:pointer}
+.pk b{font-size:14px}
+.pkh{display:block;margin-top:2px;font-size:12.5px;color:var(--red)}.pkh.ok{color:var(--grn)}
 .qty{margin-top:auto;display:flex;align-items:center;justify-content:space-between;height:40px;border-radius:10px;background:var(--grn2);color:var(--grn);font-weight:700}
 .qty button{width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .more{display:block;margin:0 auto 34px;height:46px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
@@ -211,17 +214,17 @@ async function load() {
   P = raw.map(p => ({ ...p, n: nice(p.nom), c: catOf(p.cat), sc: p.sub ? nice(p.sub) : '', s: norm(`${p.nom} ${p.cat} ${p.sub} ${p.des || ''} ${p.cod}`), old: offers.get(String(p.cod)) || 0 }));
   byId = new Map(P.map(p => [p.id, p]));
   const cats = [...new Set(P.map(p => p.c))].sort((a, b) => (a === 'Otros') - (b === 'Otros') || a.localeCompare(b, 'es'));
-  $('#chips').innerHTML = `<button class="chip" data-c="" aria-pressed="true">Todo</button>${P.some(p => p.old) ? '<button class="chip" data-c="__of" aria-pressed="false">Ofertas</button>' : ''}${cats.map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}`;
+  $('#chips').innerHTML = `<button class="chip" data-c="" aria-pressed="true">Todo</button>${P.some(p => p.old) ? '<button class="chip" data-c="__of" aria-pressed="false">Ofertas</button>' : ''}${P.some(packOk) ? '<button class="chip" data-c="__pk" aria-pressed="false">Packs con descuento</button>' : ''}${cats.map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}`;
   refresh(); renderCart(); openFromHash();
 }
 function refresh() {
   const terms = norm(q).split(/\s+/).filter(Boolean);
-  view = P.filter(p => (!cat || (cat === '__of' ? p.old : p.c === cat)) && (!sub || p.sc === sub) && terms.every(t => p.s.includes(t)));
+  view = P.filter(p => (!cat || (cat === '__of' ? p.old : cat === '__pk' ? packOk(p) : p.c === cat)) && (!sub || p.sc === sub) && terms.every(t => p.s.includes(t)));
   const by = { az: (a, b) => a.n.localeCompare(b.n, 'es'), lo: (a, b) => a.pre - b.pre, hi: (a, b) => b.pre - a.pre, ph: (a, b) => (!!b.foto - !!a.foto) || a.n.localeCompare(b.n, 'es') }[sort];
   view.sort(by);
   if (terms.length) view.sort((a, b) => (norm(b.nom).startsWith(terms[0]) - norm(a.nom).startsWith(terms[0])));
   shown = 0; $('#grid').innerHTML = ''; more();
-  $('#count').textContent = `${view.length.toLocaleString('es-AR')} productos${cat && cat !== '__of' ? ' en ' + cat : ''}`;
+  $('#count').textContent = `${view.length.toLocaleString('es-AR')} productos${cat && cat !== '__of' && cat !== '__pk' ? ' en ' + cat : ''}`;
 }
 function more() {
   const g = $('#grid');
@@ -239,9 +242,14 @@ function card(p) {
     <div class="ph" data-open>${ph}${p.old ? `<span class="tag">-${pct(p)}%</span>` : ''}</div>
     <div class="bd"><div class="nm" data-open>${esc(p.n)}</div>
       <div class="pr">${money(p.pre)}${p.unidad === 'kg' ? '<small> /kg</small>' : ''}${p.old ? `<s>${money(p.old)}</s>` : ''}</div>
-      ${p.may ? `<div class="may">Por mayor ${money(p.may)}</div>` : ''}${stockTxt(p)}
+      ${p.may ? `<div class="may">Por mayor ${money(p.may)}</div>` : ''}${stockTxt(p)}${packTxt(p)}
       ${qtyCtl(p)}</div></article>`;
 }
+// Pack cerrado (precio mayorista): misma cuenta que la caja y el servidor. Solo descuentan los packs completos.
+const packOk = p => p.pack && p.unidad !== 'kg' && p.pack.n >= 2 ? p.pack : null;
+const net = (p, n) => { const k = packOk(p), c = Math.round(p.pre * 100), u = k ? Math.floor(n / k.n + 1e-9) * k.n : 0; return (Math.round(c * n) - Math.round(c * u * (k ? k.pct : 0) / 100)) / 100; };
+const packTxt = p => { const k = packOk(p); return k ? `<button class="pk" data-pack><b>Pack x${k.n}: ${money(net(p, k.n))}</b><span>${String(k.pct).replace('.', ',')}% menos · agregar pack</span></button>` : ''; };
+const packFalta = (p, n) => { const k = packOk(p); if (!k || !n) return ''; const m = n % k.n; return m ? `<span class="pkh">Con ${k.n - m} más completás ${n > k.n ? 'otro pack' : 'el pack'}: ${String(k.pct).replace('.', ',')}% menos</span>` : `<span class="pkh ok">${n / k.n === 1 ? 'Pack cerrado' : n / k.n + ' packs cerrados'}: ahorrás ${money(p.pre * n - net(p, n))}</span>`; };
 const step = p => (p.unidad === 'kg' ? 0.1 : 1);
 const fmtQ = (p, v) => (p.unidad === 'kg' ? (v < 1 ? `${Math.round(v * 1000)} g` : `${String(Math.round(v * 100) / 100).replace('.', ',')} kg`) : String(v));
 function qtyCtl(p) {
@@ -260,14 +268,14 @@ function setQty(id, v) {
   renderCart();
 }
 const cartLines = () => Object.entries(cart).map(([id, qn]) => ({ p: byId.get(id), q: qn })).filter(x => x.p);
-const cartTotal = () => cartLines().reduce((a, x) => a + x.p.pre * x.q, 0);
+const cartTotal = () => cartLines().reduce((a, x) => a + net(x.p, x.q), 0);
 function renderCart() {
   const L = cartLines();
   $('#cN').textContent = L.length;
   if (!L.length) { $('#cartBody').innerHTML = '<p class="empty">Tu pedido está vacío.<br>Buscá un producto y tocá “Agregar”.</p>'; $('#cartFoot').innerHTML = ''; return; }
   const me = store.get('bs_me', {});
   $('#cartBody').innerHTML = L.map(({ p, q: n }) => `<div class="line" data-id="${esc(p.id)}">${p.foto ? `<img src="${esc(fotoUrl(p))}" alt="">` : '<span class="lph"></span>'}
-    <div class="t"><b>${esc(p.n)}</b>${money(p.pre)}${p.unidad === 'kg' ? ' /kg' : ''} · <b style="display:inline">${money(p.pre * n)}</b></div>
+    <div class="t"><b>${esc(p.n)}</b>${money(p.pre)}${p.unidad === 'kg' ? ' /kg' : ''} · <b style="display:inline">${money(net(p, n))}</b>${packFalta(p, n)}</div>
     <div class="mini"><button data-dec aria-label="Quitar">−</button><span>${fmtQ(p, n)}</span><button data-inc aria-label="Agregar">+</button></div></div>`).join('') + `
     <form id="fo" novalidate style="margin-top:16px">
       <div class="f"><label for="fNom">Tu nombre</label><input id="fNom" autocomplete="name" maxlength="60" value="${esc(me.nombre || '')}" required></div>
@@ -318,7 +326,7 @@ async function avisarLocal(o) {
 }
 function waText(lines, nombre, ent, dir, obs, n) {
   return [`Hola! Soy ${nombre}. ${n ? `Mi pedido web es el N° ${n}` : 'Quiero hacer este pedido'}:`, ...lines.map(x => `• ${fmtQ(x.p || {}, x.q)} x ${x.p ? x.p.n : x.n}`),
-    `Total aprox.: ${money(lines.reduce((a, x) => a + (x.p ? x.p.pre * x.q : 0), 0))}`, ent === 'envio' ? `Envío a: ${dir}` : 'Retiro en el local', obs ? `Obs.: ${obs}` : ''].filter(Boolean).join('\n');
+    `Total aprox.: ${money(lines.reduce((a, x) => a + (x.p ? net(x.p, x.q) : 0), 0))}`, ent === 'envio' ? `Envío a: ${dir}` : 'Retiro en el local', obs ? `Obs.: ${obs}` : ''].filter(Boolean).join('\n');
 }
 function done(o, nombre) {
   $('#cartBody').innerHTML = `<div style="text-align:center"><div class="ok-ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></div>
@@ -341,13 +349,13 @@ function openProd(id, push = true) {
     <div class="pr" style="font-size:26px">${money(p.pre)}${p.unidad === 'kg' ? '<small> /kg</small>' : ''}${p.old ? `<s>${money(p.old)}</s>` : ''}</div>
     ${p.may ? `<div class="may">Por mayor ${money(p.may)}</div>` : ''}${stockTxt(p)}
     ${p.des ? `<p style="margin:10px 0 0">${esc(p.des)}</p>` : ''}
-    <div class="card" data-id="${esc(p.id)}" style="border:0;box-shadow:none;margin-top:12px"><div class="bd" style="padding:0">${qtyCtl(p)}</div></div>
+    <div class="card" data-id="${esc(p.id)}" style="border:0;box-shadow:none;margin-top:12px"><div class="bd" style="padding:0">${packTxt(p)}${qtyCtl(p)}</div></div>
     <div class="acts"><a class="btn o" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${p.n} a ${money(p.pre)} en Buenos Sabores: ${link}`)}">Compartir</a>
       <button class="btn o" id="pIg">Imagen para Instagram</button></div>`;
   $('#pIg').onclick = () => storyImage(p);
   show('#prod');
 }
-function openFromHash() { const m = /#p=([^&]+)/.exec(location.hash); if (m) openProd(decodeURIComponent(m[1]), false); }
+function openFromHash() { if (location.hash === '#packs') { const b = document.querySelector('[data-c="__pk"]'); if (b) b.click(); return; } const m = /#p=([^&]+)/.exec(location.hash); if (m) openProd(decodeURIComponent(m[1]), false); }
 
 // Imagen 1080x1920 para historia de Instagram / estado de WhatsApp
 async function storyImage(p) {
@@ -412,6 +420,7 @@ document.addEventListener('click', e => {
   const host = e.target.closest('[data-id]'); if (!host) return;
   const id = host.dataset.id, p = byId.get(id); if (!p) return;
   if (e.target.closest('[data-open]')) { openProd(id); return; }
+  if (e.target.closest('[data-pack]')) { setQty(id, (cart[id] || 0) + p.pack.n); toast(`Pack de ${p.pack.n} agregado: ${String(p.pack.pct).replace('.', ',')}% menos`); return; }
   if (e.target.closest('[data-inc]')) { setQty(id, (cart[id] || 0) + step(p)); if (!cart[id] || cart[id] === step(p)) toast('Agregado a tu pedido'); return; }
   if (e.target.closest('[data-dec]')) { setQty(id, (cart[id] || 0) - step(p)); }
 });
