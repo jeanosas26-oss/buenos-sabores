@@ -124,7 +124,7 @@ footer b{color:var(--ink)}
 
 <main class="wrap">
   <div id="fiestas"></div>
-  <script src="fiestas.js?v=1" defer></script>
+  <script src="miga.js?v=1"></script><script src="fiestas.js?v=2" defer></script>
   <section class="prom" id="promSec" aria-label="Promos" hidden>
     <div class="prom-h"><h2>Promos de la semana</h2><button class="chip" id="promAll" aria-expanded="false">Ver todas</button></div>
     <div class="prom-l" id="promL"></div>
@@ -208,7 +208,7 @@ $('#bTheme').onclick = () => { const t = document.documentElement.dataset.theme 
 function paintPromos(l) {
   const ok = (l || []).filter(x => /^promos\/[\w.-]+$/.test(x.i) && /^https:\/\/wa\.me\/\d+\?text=/.test(x.w));
   $('#promSec').hidden = !ok.length;
-  $('#promL').innerHTML = ok.map((x, n) => `<article class="pc"><img src="${esc(x.i)}" alt="${esc(x.a)}" ${n > 1 ? 'loading="lazy" ' : ''}><a href="${esc(x.w)}" target="_blank" rel="noopener">La quiero</a></article>`).join('');
+  $('#promL').innerHTML = ok.map((x, n) => `<article class="pc"><img src="${esc(x.i)}" alt="${esc(x.a)}" ${n > 1 ? 'loading="lazy" ' : ''}>${/queda 1 sola/.test(x.a) ? '<b style="display:block;padding:8px;background:#ffd21f;color:#3a1500;text-align:center;font-size:.85rem">Queda 1 sola Promo Miga, en Severo del Castillo 4398</b>' : ''}<a href="${esc(x.w)}" target="_blank" rel="noopener">La quiero</a></article>`).join('');
 }
 (async function promos() {
   const old = store.get('bs_promos', null); if (old) paintPromos(old);
@@ -228,7 +228,7 @@ const PAGE = 48;
 const offers = new Map(); // cod -> precio anterior (ofertas de la web)
 async function load() {
   let data = null;
-  try { const r = await fetch(`${API}/api/public/catalogo?k=${KEY}`); if (r.ok) data = await r.json(); } catch (e) { /* sin red */ }
+  try { const r = await fetch(`${API}/api/public/catalogo?k=${KEY}`); if (r.ok) { data = await r.json(); if (window.migaStock) migaStock(data.productos); } } catch (e) { /* sin red */ }
   if (!data || !Array.isArray(data.productos)) { data = store.get('bs_cat_cache', null); if (data) toast('Sin conexión: mostramos la última lista guardada.'); }
   if (!data) { $('#count').textContent = 'No pudimos cargar los productos. Probá recargar la página.'; return; }
   try { store.set('bs_cat_cache', data); } catch (e) { /* lleno */ }

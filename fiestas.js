@@ -42,7 +42,7 @@
   const cta = () => (document.getElementById('promos') ? '#promos' : 'index.html#promos');
   const grande = (cls, tit, conNumeros, link) => `<section class="fx ${cls}"><canvas aria-hidden="true"></canvas>${luces()}<p class="tit">${tit}</p>
     ${conNumeros ? `<div class="nums" role="timer" aria-live="off">${['días', 'horas', 'minutos', 'segundos'].map(t => `<div class="n"><b>0</b><small>${t}</small></div>`).join('')}</div>` : ''}
-    ${link ? `<a class="cta" href="${cta()}">Reservá tu Promo Miga: 50% de seña</a>` : ''}</section>`;
+    ${link ? `<a class="cta" href="${cta()}">Queda 1 sola Promo Miga: consultá</a>` : ''}</section>`;
 
   let fase = '', meta = 0, celdas = [], chica = null;
   function armar(now) {
