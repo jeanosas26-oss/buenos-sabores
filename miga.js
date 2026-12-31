@@ -10,7 +10,8 @@
   };
   window.migaStock = productos => {
     const p = (productos || []).find(x => String(x.id || '').startsWith(PAN)); if (!p) return;
-    agotada = !(Number(p.sto) > 0); pintar();
+    agotada = !(Number(p.sto) >= 1); // con medio paquete no alcanza para una promo entera
+    pintar();
     if (agotada) new MutationObserver(pintar).observe(document.body, { childList: true, subtree: true });
   };
 })();
